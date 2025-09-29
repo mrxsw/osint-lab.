@@ -1,0 +1,912 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Cyber OSINT Lab — Enhanced Version (Main + OSINT Tabs) by blvck</title>
+    <style>
+        :root {
+            --bg: #050507;
+            --panel: #0f1113;
+            --neon: #00ffc2;
+            --muted: #9aa0a6;
+            --glass: rgba(255,255,255,0.03);
+            --card: #0b0c0d;
+            --transition: all 0.3s ease;
+        }
+        /* Reset / basic */
+        * { box-sizing:border-box; margin:0; padding:0; }
+        html, body { height:100%; }
+        body {
+            font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+            background: radial-gradient(1200px 600px at 10% 10%, rgba(0,255,194,0.03), transparent),
+            radial-gradient(900px 400px at 90% 90%, rgba(0,255,194,0.02), transparent),
+            var(--bg);
+            color: #e6eef3;
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+            overflow-x: hidden;
+        }
+
+        /* Canvas background */
+        #bgCanvas {
+            position: fixed;
+            inset: 0;
+            z-index: 0;
+            pointer-events: none;
+            mix-blend-mode: screen;
+            background: transparent;
+        }
+
+        /* Top bar (logo + tabs) */
+        .topbar {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            padding: 12px 20px;
+            background: linear-gradient(180deg, rgba(0,0,0,0.25), rgba(255,255,255,0.01));
+            border-bottom: 1px solid rgba(255,255,255,0.02);
+            position: relative;
+            z-index: 10;
+            flex-wrap: wrap;
+        }
+        .brand-small {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        .brand-small .logo {
+            width: 36px;
+            height: 36px;
+            border-radius: 8px;
+            background: linear-gradient(135deg,#001f14,#003322);
+            display: grid;
+            place-items: center;
+            color: var(--neon);
+            font-weight: 800;
+            font-family: monospace;
+        }
+        .brand-small .byline {
+            font-size: 11px;
+            color: var(--muted);
+            font-style: italic;
+            margin-top: 2px;
+        }
+        .tabs {
+            margin-left: auto;
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+        .tab-btn {
+            padding: 8px 14px;
+            border-radius: 8px;
+            border: none;
+            background: transparent;
+            color: var(--muted);
+            cursor: pointer;
+            font-weight: 700;
+            transition: var(--transition);
+            position: relative;
+            overflow: hidden;
+        }
+        .tab-btn::after {
+            content: "";
+            position: absolute;
+            left: 50%;
+            bottom: 4px;
+            width: 0;
+            height: 3px;
+            background: var(--neon);
+            border-radius: 4px;
+            transition: width 0.3s ease, left 0.3s ease;
+        }
+        .tab-btn:hover::after {
+            width: 80%;
+            left: 10%;
+        }
+        .tab-btn.active {
+            background: linear-gradient(90deg,var(--neon),#7ef1ff);
+            color: #001;
+        }
+        .tab-btn.active::after {
+            width: 80%;
+            left: 10%;
+        }
+
+        /* Tab content fade animation */
+        .tab-content {
+            opacity: 0;
+            transition: opacity 0.45s ease;
+            height: 0;
+            overflow: hidden;
+            position: absolute;
+            width: 100%;
+        }
+        .tab-content.active {
+            opacity: 1;
+            height: auto;
+            position: relative;
+            transition-delay: 0.1s;
+        }
+
+        /* --- Hero / Main Page --- */
+        header.hero {
+            min-height: 80vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 48px 24px;
+            position: relative;
+            z-index: 2;
+        }
+        .container {
+            width: 1200px;
+            max-width: 100%;
+            margin: 0 auto;
+            display: grid;
+            grid-template-columns: 1fr 420px;
+            gap: 32px;
+            align-items: center;
+        }
+        .hero-left {
+            padding: 32px;
+        }
+        .brand {
+            display: flex;
+            gap: 12px;
+            align-items: center;
+            margin-bottom: 8px;
+        }
+        .logo {
+            width: 46px;
+            height: 46px;
+            border-radius: 10px;
+            background: linear-gradient(135deg,#001f14,#003322);
+            box-shadow: 0 0 18px rgba(0,255,194,0.08), inset 0 -6px 24px rgba(0,0,0,0.6);
+            display: grid;
+            place-items: center;
+            font-weight: 800;
+            color: var(--neon);
+            font-family: monospace;
+        }
+        .tag {
+            font-size: 13px;
+            color: var(--muted);
+            text-transform: uppercase;
+            letter-spacing: 1.8px;
+        }
+        h1 {
+            margin: 0 0 12px 0;
+            font-size: 44px;
+            line-height: 1.02;
+            color: transparent;
+            background: linear-gradient(90deg,var(--neon),#baffff);
+            -webkit-background-clip: text;
+            background-clip: text;
+            font-weight: 800;
+            letter-spacing: -1px;
+            position: relative;
+            cursor: default;
+        }
+        /* glitch text effect */
+        .glitch {
+            position: relative;
+            display: inline-block;
+        }
+        .glitch::before, .glitch::after {
+            content: attr(data-text);
+            position: absolute;
+            left: 0; top: 0;
+            width: 100%; height: 100%;
+            clip-path: inset(0 0 0 0);
+            opacity: 0.9;
+        }
+        .glitch::before { transform: translate(6px,-4px); color: #ff00c1; mix-blend-mode: screen; opacity: 0.6; }
+        .glitch::after { transform: translate(-6px,3px); color: #00a6ff; mix-blend-mode: screen; opacity: 0.5; }
+        @keyframes glitch-anim {
+            0% { clip-path: inset(0 0 0 0); }
+            20% { clip-path: inset(40% 0 57% 0); }
+            40% { clip-path: inset(10% 0 70% 0); }
+            60% { clip-path: inset(50% 0 20% 0); }
+            80% { clip-path: inset(30% 0 40% 0); }
+            100% { clip-path: inset(0 0 0 0); }
+        }
+        .glitch:hover::before, .glitch:hover::after {
+            animation: glitch-anim 0.8s steps(6) both;
+        }
+
+        /* Typewriter */
+        .typewrap {
+            margin-top: 16px;
+            display: flex;
+            gap: 12px;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+        .typewriter {
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, "Roboto Mono", monospace;
+            background: linear-gradient(90deg, rgba(255,255,255,0.02), transparent);
+            border: 1px solid rgba(0,255,194,0.06);
+            padding: 10px 14px;
+            border-radius: 8px;
+            min-width: 260px;
+            font-size: 18px;
+            height: 42px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            color: var(--muted);
+            box-shadow: 0 6px 24px rgba(2,6,8,0.6);
+            cursor: pointer;
+            transition: background-color 0.3s ease;
+        }
+        .typewriter:hover {
+            background-color: rgba(0,255,194,0.1);
+        }
+        .tw-text { white-space: nowrap; overflow: hidden; font-weight: 700; color: #e6fff7; }
+        .tw-cursor {
+            width: 2px; height: 24px; background: var(--neon); display: inline-block;
+            animation: blink 900ms steps(1) infinite;
+            margin-left: 2px; border-radius: 1px;
+        }
+        @keyframes blink { 50% { opacity: 0 } }
+
+        /* Right hero card */
+        .hero-right {
+            background: linear-gradient(180deg, rgba(0,0,0,0.35), rgba(255,255,255,0.01));
+            border-radius: 14px;
+            padding: 20px;
+            min-height: 220px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.6), 0 0 30px rgba(0,255,194,0.03) inset;
+            border: 1px solid rgba(0,255,194,0.06);
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+        .hero-right:hover {
+            transform: translateY(-8px) scale(1.03);
+            box-shadow: 0 26px 60px rgba(0,255,194,0.1);
+        }
+        .hero-right h4 { margin: 0 0 12px 0; color: var(--neon); }
+        .metrics{
+            display: flex;
+            gap: 8px;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+        .metric {
+            background: var(--card);
+            padding: 12px;
+            border-radius: 10px;
+            min-width: 120px;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            border: 1px solid rgba(255,255,255,0.02);
+            box-shadow: 0 0 6px rgba(0,255,194,0.1);
+            transition: transform 0.25s ease;
+        }
+        .metric:hover {
+            transform: scale(1.05);
+            box-shadow: 0 0 15px rgba(0,255,194,0.3);
+        }
+        .metric .num { font-weight: 800; font-size: 18px; color: #fff; }
+        .metric .lbl { font-size: 12px; color: var(--muted); }
+
+        /* Cards */
+        section.cards {
+            padding: 40px 24px 80px 24px;
+            position: relative;
+            z-index: 2;
+        }
+        .grid {
+            width: 1200px;
+            max-width: 100%;
+            margin: 0 auto;
+            display: grid;
+            grid-template-columns: repeat(auto-fit,minmax(240px,1fr));
+            gap: 18px;
+        }
+        .card {
+            background: linear-gradient(180deg, rgba(255,255,255,0.018), transparent);
+            border-radius: 12px;
+            padding: 18px;
+            border: 1px solid rgba(0,255,194,0.04);
+            transition: transform 0.35s cubic-bezier(.2,.9,.2,1), box-shadow 0.35s;
+            box-shadow: 0 6px 24px rgba(2,6,10,0.6);
+            position: relative;
+            overflow: hidden;
+            cursor: pointer;
+        }
+        .card:hover {
+            transform: translateY(-10px) scale(1.03);
+            box-shadow: 0 26px 60px rgba(0,255,194,0.1);
+        }
+        .card .icon {
+            width: 44px;
+            height: 44px;
+            border-radius: 8px;
+            display: grid;
+            place-items: center;
+            background: linear-gradient(135deg, rgba(0,255,194,0.06), rgba(0,0,0,0.12));
+            border: 1px solid rgba(0,255,194,0.03);
+            transition: background-color 0.3s ease;
+        }
+        .card:hover .icon {
+            background-color: rgba(0,255,194,0.15);
+        }
+        .card h3 {
+            margin: 10px 0 6px 0;
+            color: var(--neon);
+            font-size: 18px;
+            transition: color 0.3s ease;
+        }
+        .card:hover h3 {
+            color: #7ef1ff;
+        }
+        .card p {
+            margin: 0;
+            color: var(--muted);
+            font-size: 13px;
+            line-height: 1.45;
+        }
+        .card .tag {
+            position: absolute;
+            right: 12px;
+            top: 12px;
+            font-size: 11px;
+            color: var(--muted);
+            background: rgba(255,255,255,0.02);
+            padding: 6px 8px;
+            border-radius: 8px;
+        }
+
+        /* OSINT tab styles */
+        .osint-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit,minmax(300px,1fr));
+            gap: 16px;
+            margin-top: 12px;
+        }
+        .osint-card {
+            background: linear-gradient(180deg, rgba(255,255,255,0.02), transparent);
+            padding: 16px;
+            border-radius: 12px;
+            border: 1px solid rgba(0,255,194,0.04);
+            transition: box-shadow 0.3s ease;
+        }
+        .osint-card:hover {
+            box-shadow: 0 0 24px rgba(0,255,194,0.1);
+        }
+        .osint-card label {
+            display: block;
+            color: var(--muted);
+            margin-bottom: 6px;
+            user-select: none;
+        }
+        .osint-card input[type=text], .osint-card textarea {
+            width: 100%;
+            padding: 8px;
+            border-radius: 8px;
+            border: 1px solid rgba(255,255,255,0.04);
+            background: rgba(0,0,0,0.35);
+            color: #fff;
+            transition: border-color 0.3s ease;
+        }
+        .osint-card input[type=text]:focus, .osint-card textarea:focus {
+            outline: none;
+            border-color: var(--neon);
+        }
+        .osint-card button {
+            margin-top: 8px;
+            cursor: pointer;
+            background: var(--neon);
+            border: none;
+            color: #001;
+            font-weight: 700;
+            border-radius: 8px;
+            padding: 8px 12px;
+            transition: background-color 0.3s ease, transform 0.2s ease;
+        }
+        .osint-card button:hover {
+            background: #7ef1ff;
+            transform: scale(1.05);
+        }
+
+        /* Responsive */
+        @media (max-width: 980px) {
+            .container {
+                grid-template-columns: 1fr !important;
+            }
+            header.hero {
+                padding: 28px 16px;
+            }
+            .hero-right {
+                order: 2;
+            }
+            .topbar {
+                flex-direction: column;
+                align-items: flex-start;
+            }
+            .tab-content {
+                position: relative;
+                height: auto;
+                opacity: 1;
+            }
+        }
+
+    </style>
+</head>
+<body>
+
+<!-- Canvas background -->
+<canvas id="bgCanvas"></canvas>
+
+<!-- Topbar -->
+<div class="topbar">
+    <div class="brand-small">
+        <div class="logo">CL</div>
+        <div style="line-height:1">
+            <div style="font-weight:800">Cyber OSINT Lab</div>
+            <div class="byline">Design &amp; enhanced by blvck</div>
+        </div>
+    </div>
+    <div class="tabs">
+        <button class="tab-btn active" data-tab="homeTab">Home</button>
+        <button class="tab-btn" data-tab="osintTab">OSINT Lab</button>
+    </div>
+</div>
+
+<!-- HOME TAB -->
+<div id="homeTab" class="tab-content active">
+    <header class="hero">
+        <div class="container">
+            <div class="hero-left">
+                <div class="brand">
+                    <div class="logo">CL</div>
+                    <div>
+                        <div style="font-weight:800">Cyber OSINT Lab</div>
+                        <div class="tag">Audits · OSINT · Threat Research</div>
+                        <div style="font-size:11px; margin-top:4px; color: var(--muted); font-style: italic;">Original design &amp; code by blvck</div>
+                    </div>
+                </div>
+
+                <h1 class="glitch" data-text="Cyber OSINT Lab">Cyber OSINT Lab</h1>
+
+                <div class="typewrap">
+                    <div class="typewriter" aria-hidden="true" title="Hover to pause typing animation">
+                        <div class="tw-text" id="tw"></div>
+                        <div class="tw-cursor" id="twc"></div>
+                    </div>
+                </div>
+
+                <p style="color:var(--muted); margin-top:18px; max-width:780px;">
+                    Cyber OSINT Lab is a modern, technical, and highly interactive platform designed to provide comprehensive open-source intelligence (OSINT) tools and threat research resources. Our site offers automated vulnerability scanning, bulk leak monitoring, threat visualization, and social media monitoring, catering to cybersecurity professionals seeking actionable insights. With dynamic visual effects and user-friendly interfaces, Cyber OSINT Lab empowers analysts, auditors, and researchers to efficiently collect, analyze, and respond to emerging cyber threats and vulnerabilities in a seamless, reliable environment.
+                </p>
+            </div>
+
+            <aside class="hero-right">
+                <h4>Quick Overview <span style="font-size:10px; font-style: italic; color: var(--muted);">by blvck</span></h4>
+                <div class="metrics">
+                    <div class="metric"><div class="num" id="m1">0</div><div class="lbl">Scans/Week</div></div>
+                    <div class="metric"><div class="num" id="m2">0</div><div class="lbl">OSINT Cases</div></div>
+                    <div class="metric"><div class="num" id="m3">0</div><div class="lbl">False Pos. Rate</div></div>
+                </div>
+
+                <div style="display:flex; gap:8px; margin-top:14px;">
+                    <div style="flex: 1;">
+                        <small style="color: var(--muted);">Status</small><br />
+                        <div style="font-weight:700;">Operational</div>
+                    </div>
+                    <div style="flex:1;">
+                        <small style="color: var(--muted);">Latency</small><br />
+                        <div style="font-weight:700;">~21ms</div>
+                    </div>
+                </div>
+            </aside>
+        </div>
+    </header>
+
+    <section class="cards">
+        <div class="grid">
+            <div class="card" title="Automated scanning pipeline - exploit surface analysis & CVE correlation">
+                <div class="tag">Tool</div>
+                <div style="display:flex; gap:12px; align-items:center;">
+                    <div class="icon">🔍</div>
+                    <div>
+                        <h3>Vulnerability Scanner</h3>
+                        <p>Automated scanning pipeline — exploit surface analysis, CVE correlation.</p>
+                        <div style="font-size:10px; color:var(--muted); margin-top:4px; font-style: italic;">by blvck</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card" title="Bulk source scanning, leak monitoring & entity reconstruction">
+                <div class="tag">OSINT</div>
+                <div style="display:flex; gap:12px; align-items:center;">
+                    <div class="icon">🛰️</div>
+                    <div>
+                        <h3>OSINT Harvest</h3>
+                        <p>Bulk source scanning, leak monitoring and entity reconstruction.</p>
+                        <div style="font-size:10px; color:var(--muted); margin-top:4px; font-style: italic;">by blvck</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card" title="APT trends, IOC correlation and attack chain visualization">
+                <div class="tag">Analysis</div>
+                <div style="display:flex; gap:12px; align-items:center;">
+                    <div class="icon">⚠️</div>
+                    <div>
+                        <h3>Threat Intelligence</h3>
+                        <p>APT trends, IOC correlation and attack chain visualization.</p>
+                        <div style="font-size:10px; color:var(--muted); margin-top:4px; font-style: italic;">by blvck</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+</div>
+
+<!-- OSINT LAB TAB -->
+<div id="osintTab" class="tab-content">
+    <header style="padding:12px 0;">
+        <div class="container" style="grid-template-columns:1fr;">
+            <div style="padding:12px 0;">
+                <h1 style="font-size:30px;">OSINT Lab <span style="font-size:12px; font-style: italic; color: var(--muted);">by blvck</span></h1>
+                <p style="color:var(--muted); max-width:900px;">
+                    This tab contains the UI for OSINT tools that can be used in real-world applications. Currently, the tools are placeholders/demos — backend (API proxy) integration is required for real data. Sample backend code is provided separately and can be connected here.
+                </p>
+            </div>
+        </div>
+    </header>
+
+    <section style="padding:12px 0;">
+        <div class="container" style="grid-template-columns:1fr;">
+            <div class="osint-grid">
+                <!-- HIBP -->
+                <div class="osint-card">
+                    <h3>1) Breach Check — HaveIBeenPwned</h3>
+                    <label for="hibp-email">Email</label>
+                    <input id="hibp-email" type="text" placeholder="example@email.com" />
+                    <div style="display:flex; gap:8px;">
+                        <button class="btn" id="btn-hibp">Query</button>
+                        <button class="btn" id="btn-hibp-clear">Clear</button>
+                    </div>
+                    <pre id="hibp-result" style="margin-top:8px; background: rgba(0,0,0,0.35); padding:10px; border-radius:8px; min-height:80px;">
+            Not queried yet.
+          </pre>
+                    <div style="color:var(--muted); font-size:13px; margin-top:6px;">
+                        Warning: This feature requires backend (with API key hidden server-side).
+                    </div>
+                    <div style="font-size:10px; margin-top:4px; font-style: italic; color: var(--muted);">Implemented by blvck</div>
+                </div>
+
+                <!-- Shodan -->
+                <div class="osint-card">
+                    <h3>2) Shodan — Host / IP</h3>
+                    <label for="shodan-q">IP or domain</label>
+                    <input id="shodan-q" type="text" placeholder="8.8.8.8 or example.com" />
+                    <div style="display:flex; gap:8px;">
+                        <button class="btn" id="btn-shodan">Query</button>
+                        <button class="btn" id="btn-shodan-clear">Clear</button>
+                    </div>
+                    <pre id="shodan-result" style="margin-top:8px; background: rgba(0,0,0,0.35); padding:10px; border-radius:8px; min-height:80px;">
+            Not queried yet.
+          </pre>
+                    <div style="color:var(--muted); font-size:13px; margin-top:6px;">
+                        Requires backend with SHODAN_KEY.
+                    </div>
+                    <div style="font-size:10px; margin-top:4px; font-style: italic; color: var(--muted);">Implemented by blvck</div>
+                </div>
+
+                <!-- VirusTotal -->
+                <div class="osint-card">
+                    <h3>3) VirusTotal — URL / Hash</h3>
+                    <label for="vt-q">URL or SHA256</label>
+                    <input id="vt-q" type="text" placeholder="https://example.com or SHA256" />
+                    <div style="display:flex; gap:8px;">
+                        <button class="btn" id="btn-vt">Query</button>
+                        <button class="btn" id="btn-vt-clear">Clear</button>
+                    </div>
+                    <pre id="vt-result" style="margin-top:8px; background: rgba(0,0,0,0.35); padding:10px; border-radius:8px; min-height:80px;">
+            Not queried yet.
+          </pre>
+                    <div style="color:var(--muted); font-size:13px; margin-top:6px;">
+                        VirusTotal API key must be stored in backend.
+                    </div>
+                    <div style="font-size:10px; margin-top:4px; font-style: italic; color: var(--muted);">Implemented by blvck</div>
+                </div>
+
+                <!-- Whois / RDAP -->
+                <div class="osint-card">
+                    <h3>4) Whois / RDAP</h3>
+                    <label for="whois-q">Domain</label>
+                    <input id="whois-q" type="text" placeholder="example.com" />
+                    <div style="display:flex; gap:8px;">
+                        <button class="btn" id="btn-whois">Query</button>
+                        <button class="btn" id="btn-whois-clear">Clear</button>
+                    </div>
+                    <pre id="whois-result" style="margin-top:8px; background: rgba(0,0,0,0.35); padding:10px; border-radius:8px; min-height:80px;">
+            Not queried yet.
+          </pre>
+                    <div style="color:var(--muted); font-size:13px; margin-top:6px;">
+                        RDAP (public) can also be called through backend.
+                    </div>
+                    <div style="font-size:10px; margin-top:4px; font-style: italic; color: var(--muted);">Implemented by blvck</div>
+                </div>
+
+                <!-- Social monitor (placeholder) -->
+                <div class="osint-card">
+                    <h3>5) Social Media Monitor</h3>
+                    <label for="sm-q">User / Hashtag</label>
+                    <input id="sm-q" type="text" placeholder="@user or #hashtag" />
+                    <div style="display:flex; gap:8px;">
+                        <button class="btn" id="btn-sm">Search</button>
+                        <button class="btn" id="btn-sm-clear">Clear</button>
+                    </div>
+                    <pre id="sm-result" style="margin-top:8px; background: rgba(0,0,0,0.35); padding:10px; border-radius:8px; min-height:80px;">
+            Demo — real-time search needs backend.
+          </pre>
+                    <div style="font-size:10px; margin-top:4px; font-style: italic; color: var(--muted);">Implemented by blvck</div>
+                </div>
+
+                <!-- Dark web / paste monitor (placeholder) -->
+                <div class="osint-card">
+                    <h3>6) Paste / Dark Web Monitor</h3>
+                    <label for="dw-q">Keyword / email</label>
+                    <input id="dw-q" type="text" placeholder="example@email.com or keyword" />
+                    <div style="display:flex; gap:8px;">
+                        <button class="btn" id="btn-dw">Query</button>
+                        <button class="btn" id="btn-dw-clear">Clear</button>
+                    </div>
+                    <pre id="dw-result" style="margin-top:8px; background: rgba(0,0,0,0.35); padding:10px; border-radius:8px; min-height:80px;">
+            Not queried yet.
+          </pre>
+                    <div style="color:var(--muted); font-size:13px; margin-top:6px;">
+                        Can integrate with licensed / paid services.
+                    </div>
+                    <div style="font-size:10px; margin-top:4px; font-style: italic; color: var(--muted);">Implemented by blvck</div>
+                </div>
+
+            </div>
+        </div>
+    </section>
+</div>
+
+<footer style="position:relative; z-index:2; padding:28px 20px; text-align:center; color:var(--muted); font-size:12px;">
+    &copy; <span id="year"></span> Cyber OSINT Lab — Designed &amp; enhanced by blvck.
+</footer>
+
+<script>
+    // Tab control + fade animation
+    const tabButtons = document.querySelectorAll('.tab-btn');
+    const tabContents = document.querySelectorAll('.tab-content');
+    tabButtons.forEach(btn => {
+        btn.addEventListener('click', () => {
+            tabButtons.forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            const target = btn.dataset.tab;
+            tabContents.forEach(tc => {
+                if (tc.id === target) {
+                    tc.classList.add('active');
+                } else {
+                    tc.classList.remove('active');
+                }
+            });
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        });
+    });
+
+    // Typewriter animation & pause on hover
+    const twEl = document.getElementById('tw');
+    const twCursor = document.getElementById('twc');
+    const words = ["Cyber Security","OSINT","Vulnerability Research","Threat Analysis"];
+    let wIndex=0;
+    let typewriterPaused = false;
+
+    function typeCycle(){
+        if(typewriterPaused) return;
+        const word = words[wIndex];
+        let i=0, deleting=false;
+        const tick = ()=> {
+            if(typewriterPaused) return;
+            if(!deleting){
+                twEl.textContent = word.substring(0,i++);
+                if(i>word.length){
+                    deleting = true;
+                    setTimeout(tick, 600);
+                    return;
+                }
+                setTimeout(tick, 90);
+            } else {
+                twEl.textContent = word.substring(0,i--);
+                if(i<0){
+                    wIndex = (wIndex+1) % words.length;
+                    typeCycle();
+                    return;
+                }
+                setTimeout(tick, 45);
+            }
+        };
+        tick();
+    }
+    typeCycle();
+
+    document.querySelector('.typewriter').addEventListener('mouseenter', () => { typewriterPaused = true; });
+    document.querySelector('.typewriter').addEventListener('mouseleave', () => {
+        typewriterPaused = false;
+        typeCycle();
+    });
+
+    // Cursor blinking
+    let cursorOn=true;
+    setInterval(() => {
+        if(document.getElementById('twc'))
+            document.getElementById('twc').style.opacity = cursorOn ? '1' : '0';
+        cursorOn = !cursorOn;
+    }, 560);
+
+    // Metrics animation - smoother with scaling on hover
+    function animateMetric(id,to,d=1400){
+        const el=document.getElementById(id);
+        const start=0;
+        const diff=to-start;
+        const startTime=performance.now();
+        function tick(now){
+            const p=Math.min(1,(now-startTime)/d);
+            el.innerText=Math.floor(start + diff * (p*(2-p)));
+            if(p<1) requestAnimationFrame(tick);
+        }
+        requestAnimationFrame(tick);
+    }
+    function rnd(a,b){return Math.floor(Math.random()*(b-a+1))+a;}
+    animateMetric('m1', rnd(80,320));
+    animateMetric('m2', rnd(40,120));
+    animateMetric('m3', rnd(1,7));
+
+    // Current year
+    document.getElementById('year').innerText = new Date().getFullYear();
+
+    // Matrix background effect
+    const canvas = document.getElementById('bgCanvas');
+    const ctx = canvas.getContext('2d');
+    let W = canvas.width = innerWidth;
+    let H = canvas.height = innerHeight;
+    window.addEventListener('resize', ()=>{
+        W = canvas.width = innerWidth;
+        H = canvas.height = innerHeight;
+        initColumns();
+    });
+
+    let fontSize = 16;
+    let columns = Math.floor(W / fontSize);
+    let drops = [];
+    function initColumns(){
+        fontSize = Math.max(12, Math.floor(Math.min(20, W/60)));
+        columns = Math.floor(W / fontSize);
+        drops = Array(columns).fill(0).map(() => Math.floor(Math.random()*H/fontSize));
+        ctx.font = fontSize + 'px monospace';
+    }
+    initColumns();
+
+    function drawMatrix(){
+        ctx.fillStyle = 'rgba(5,5,7,0.12)';
+        ctx.fillRect(0,0,W,H);
+        ctx.fillStyle = '#00ffb3';
+        for(let i=0; i<columns; i++){
+            const text = String.fromCharCode(33 + Math.random()*94);
+            const x = i * fontSize;
+            const y = drops[i] * fontSize;
+            ctx.fillText(text, x, y);
+            if(y > H && Math.random() > 0.975) drops[i] = 0;
+            drops[i]++;
+        }
+        requestAnimationFrame(drawMatrix);
+    }
+    drawMatrix();
+
+    // API Helpers with better error handling
+    async function postJSON(url, body){
+        try {
+            const res = await fetch(url, { method:'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(body) });
+            const txt = await res.text();
+            if(!res.ok) throw new Error(`Error: ${txt} (Status: ${res.status})`);
+            return { ok:true, text: txt, status: res.status };
+        } catch(e) {
+            return { ok:false, text: e.message };
+        }
+    }
+    async function getJSON(url){
+        try {
+            const res = await fetch(url);
+            const txt = await res.text();
+            if(!res.ok) throw new Error(`Error: ${txt} (Status: ${res.status})`);
+            return { ok:true, text: txt, status: res.status };
+        } catch(e) {
+            return { ok:false, text: e.message };
+        }
+    }
+
+    // Event listeners for OSINT tool buttons (all implemented by blvck)
+    document.getElementById('btn-hibp').addEventListener('click', async () => {
+        const email = document.getElementById('hibp-email').value.trim();
+        const out = document.getElementById('hibp-result');
+        if(!email) { out.textContent = 'Enter email address.'; return; }
+        out.textContent = 'Querying...';
+        const r = await postJSON('/api/hibp', { email });
+        out.textContent = r.ok ? r.text : `Error: ${r.text}`;
+    });
+    document.getElementById('btn-hibp-clear').addEventListener('click', () => {
+        document.getElementById('hibp-email').value = '';
+        document.getElementById('hibp-result').textContent = 'Not queried yet.';
+    });
+
+    document.getElementById('btn-shodan').addEventListener('click', async () => {
+        const q = document.getElementById('shodan-q').value.trim();
+        const out = document.getElementById('shodan-result');
+        if(!q) { out.textContent = 'Enter IP or domain.'; return; }
+        out.textContent = 'Querying...';
+        const r = await getJSON('/api/shodan?q='+encodeURIComponent(q));
+        out.textContent = r.ok ? r.text : `Error: ${r.text}`;
+    });
+    document.getElementById('btn-shodan-clear').addEventListener('click', () => {
+        document.getElementById('shodan-q').value = '';
+        document.getElementById('shodan-result').textContent = 'Not queried yet.';
+    });
+
+    document.getElementById('btn-vt').addEventListener('click', async () => {
+        const q = document.getElementById('vt-q').value.trim();
+        const out = document.getElementById('vt-result');
+        if(!q) { out.textContent = 'Enter URL or hash.'; return; }
+        out.textContent = 'Querying...';
+        const r = await postJSON('/api/virustotal', { q });
+        out.textContent = r.ok ? r.text : `Error: ${r.text}`;
+    });
+    document.getElementById('btn-vt-clear').addEventListener('click', () => {
+        document.getElementById('vt-q').value = '';
+        document.getElementById('vt-result').textContent = 'Not queried yet.';
+    });
+
+    document.getElementById('btn-whois').addEventListener('click', async () => {
+        const q = document.getElementById('whois-q').value.trim();
+        const out = document.getElementById('whois-result');
+        if(!q) { out.textContent = 'Enter domain.'; return; }
+        out.textContent = 'Querying...';
+        const r = await getJSON('/api/whois?q=' + encodeURIComponent(q));
+        out.textContent = r.ok ? r.text : `Error: ${r.text}`;
+    });
+    document.getElementById('btn-whois-clear').addEventListener('click', () => {
+        document.getElementById('whois-q').value = '';
+        document.getElementById('whois-result').textContent = 'Not queried yet.';
+    });
+
+    document.getElementById('btn-sm').addEventListener('click', async () => {
+        const q = document.getElementById('sm-q').value.trim();
+        const out = document.getElementById('sm-result');
+        if(!q) { out.textContent = 'Enter user/tag.'; return; }
+        out.textContent = 'Querying (demo)...';
+        const r = await postJSON('/api/social', { q });
+        out.textContent = r.ok ? r.text : `Error: ${r.text}`;
+    });
+    document.getElementById('btn-sm-clear').addEventListener('click', () => {
+        document.getElementById('sm-q').value = '';
+        document.getElementById('sm-result').textContent = 'Demo — real-time search requires backend.';
+    });
+
+    document.getElementById('btn-dw').addEventListener('click', async () => {
+        const q = document.getElementById('dw-q').value.trim();
+        const out = document.getElementById('dw-result');
+        if(!q) { out.textContent = 'Enter keyword/email.'; return; }
+        out.textContent = 'Querying (demo)...';
+        const r = await postJSON('/api/darkweb', { q });
+        out.textContent = r.ok ? r.text : `Error: ${r.text}`;
+    });
+    document.getElementById('btn-dw-clear').addEventListener('click', () => {
+        document.getElementById('dw-q').value = '';
+        document.getElementById('dw-result').textContent = 'Not queried yet.';
+    });
+
+</script>
+
+</body>
+</html>
